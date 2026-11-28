@@ -4,8 +4,9 @@ use crate::ecs::entity::EntityId;
 
 pub(super) type ComponentId = u64;
 
-pub trait Component: Clone + Sized {
+pub trait Component {
     fn get_type_id(self: &Self) -> TypeId;
+    fn clone_self(self: &Self) -> Self where Self: Sized + Clone;
 }
 
 pub(super) struct ComponentInstance {

@@ -2,7 +2,7 @@ use std::any::TypeId;
 
 use crate::ecs::component::Component;
 
-pub(super) trait Query {
+pub trait Query {
     fn get_type_ids(&self) -> Vec<TypeId>;
 }
 

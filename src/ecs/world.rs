@@ -1,7 +1,15 @@
+use std::{any::TypeId, cell::RefCell, collections::HashMap, slice::from_raw_parts, sync::Arc};
 
-use std::{any::TypeId, cell::RefCell, collections::HashMap, marker::PhantomData, slice::from_raw_parts, sync::Arc};
-
-use crate::{ecs::{builtins::transform::Transform, component::{Component, ComponentId, ComponentInstance}, entity::{Entity, EntityId}, events::ComponentAddedEvent, system::{IntoSystem, Query}}, event::event_handler::EventHandler};
+use crate::{
+    ecs::{
+        builtins::transform::Transform,
+        component::{Component, ComponentId, ComponentInstance},
+        entity::{Entity, EntityId},
+        events::ComponentAddedEvent,
+        system::Query,
+    },
+    event::event_handler::EventHandler,
+};
 
 pub struct World {
     next_entity_id: EntityId,
@@ -9,7 +17,7 @@ pub struct World {
     entities: HashMap<EntityId, Vec<(TypeId, ComponentId)>>,
     archetypes: Vec<(Vec<TypeId>, Vec<Vec<Box<dyn Component>>>)>,
     systems: Vec<Box<dyn Fn(Box<dyn Query>)>>,
-    event_handler: Arc<RefCell<EventHandler>>
+    event_handler: Arc<RefCell<EventHandler>>,
 }
 
 impl World {
@@ -20,7 +28,7 @@ impl World {
             entities: HashMap::new(),
             archetypes: Vec::new(),
             systems: Vec::new(),
-            event_handler
+            event_handler,
         }
     }
 
@@ -28,9 +36,9 @@ impl World {
         self.next_entity_id += 1;
 
         let new_entity = Entity {
-            id: self.next_entity_id
-        }; 
-        
+            id: self.next_entity_id,
+        };
+
         self.entities.insert(new_entity.id, Vec::new());
 
         self.add_component(&new_entity, Transform::default());
@@ -38,31 +46,41 @@ impl World {
         new_entity
     }
 
-    pub fn add_component<T: Component + 'static>(&mut self, entity: &Entity, component: T) {
-        let component_bytes = unsafe { from_raw_parts((&component as *const T) as *const u8, size_of::<T>()) };
+    pub fn add_component<T: Component + 'static + Clone>(&mut self, entity: &Entity, component: T) {
+        let component_bytes =
+            unsafe { from_raw_parts((&component as *const T) as *const u8, size_of::<T>()) };
 
         self.next_component_id += 1;
-        let new_component = ComponentInstance::new(entity.id, self.next_component_id, component_bytes.to_vec());
+        let new_component =
+            ComponentInstance::new(entity.id, self.next_component_id, component_bytes.to_vec());
 
-        self.entities.entry(entity.id)
+        self.entities
+            .entry(entity.id)
             .or_default()
             .push((component.get_type_id(), new_component.component_id));
 
         /*self.components.entry(component.get_type_id())
-            .or_default()
-            .push(new_component);*/
+        .or_default()
+        .push(new_component);*/
 
-        self.event_handler.borrow_mut().raise_event(ComponentAddedEvent { component: component.clone() });
+        self.event_handler
+            .borrow_mut()
+            .raise_event(ComponentAddedEvent {
+                component: component.clone(),
+            });
     }
 
     pub fn tick(&mut self) {
         for system in &self.systems {
-           system(Box::new(Transform::default())); 
+            system(Box::new(Transform::default()));
         }
     }
 
     pub fn add_system<F: Fn(Box<dyn Query>) + 'static>(&mut self, system: F) {
         self.systems.push(Box::new(system));
     }
-}
 
+    fn get_component_set<Q: Query>(query: Q) {
+        let _requested_ids = query.get_type_ids();
+    }
+}
